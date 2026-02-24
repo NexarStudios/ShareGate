@@ -2,8 +2,17 @@
 <html lang="nl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>ShareGate</title>
+
+<!-- iOS PWA: volledig scherm, geen Safari UI -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="ShareGate">
+<meta name="mobile-web-app-capable" content="yes">
+
+<!-- App icoon: wit vlak met afgerond zwart blokje (inline SVG als data URI) -->
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='512' height='512' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' fill='%23ffffff'/%3E%3Crect x='136' y='136' width='240' height='240' rx='48' ry='48' fill='%231a1a18'/%3E%3C/svg%3E">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -41,6 +50,9 @@ body {
   font-weight: 400;
   line-height: 1.5;
   min-height: 100vh;
+  min-height: -webkit-fill-available;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
 }
 
 /* ── Layout ── */
@@ -433,22 +445,11 @@ main {
 
 <main>
 
-  <!-- Config screen -->
+  <!-- Config screen (only shown if FIREBASE_CONFIG below is not filled in) -->
   <div id="screen-config">
-    <div class="card">
-      <p class="cfg-title">Firebase Configuratie</p>
-      <p class="cfg-sub">
-        Vul je Firebase-gegevens in. Je vindt deze op <strong>console.firebase.google.com</strong>
-        → Project Settings → Web App.<br>
-        Zet de Realtime Database regels op <code style="font-size:0.75rem;background:var(--surface2);padding:1px 4px;border-radius:3px;">".read":true, ".write":true</code> voor persoonlijk gebruik.
-      </p>
-      <div class="fields">
-        <div class="field"><label>API Key</label><input id="c-apiKey" type="password" placeholder="AIzaSy..."></div>
-        <div class="field"><label>Auth Domain</label><input id="c-authDomain" placeholder="project.firebaseapp.com"></div>
-        <div class="field"><label>Project ID</label><input id="c-projectId" placeholder="mijn-project"></div>
-        <div class="field"><label>Database URL</label><input id="c-databaseURL" placeholder="https://mijn-project-default-rtdb.firebaseio.com"></div>
-      </div>
-      <button class="btn btn-dark" onclick="connectFirebase()">Verbinden</button>
+    <div class="card" style="padding:1.5rem">
+      <p class="cfg-title" style="margin-bottom:0.5rem">⚠ Firebase niet geconfigureerd</p>
+      <p class="cfg-sub">Open het HTML-bestand en vul je Firebase-gegevens in bij <code style="font-size:0.75rem;background:var(--surface2);padding:1px 5px;border-radius:3px;">FIREBASE_CONFIG</code> bovenaan het script-blok.</p>
     </div>
   </div>
 
@@ -482,17 +483,8 @@ main {
     </div>
 
     <div class="card settings-card">
-      <p class="settings-section-title">Firebase Configuratie aanpassen</p>
-      <div class="cfg-fields-sm">
-        <div class="field"><label>API Key</label><input id="s-apiKey" type="password" placeholder="AIzaSy..."></div>
-        <div class="field"><label>Auth Domain</label><input id="s-authDomain" placeholder="project.firebaseapp.com"></div>
-        <div class="field"><label>Project ID</label><input id="s-projectId" placeholder="mijn-project"></div>
-        <div class="field"><label>Database URL</label><input id="s-databaseURL" placeholder="https://...firebaseio.com"></div>
-      </div>
-      <div style="display:flex;gap:8px;margin-top:12px">
-        <button class="btn btn-dark" style="flex:1" onclick="saveConfig()">Opslaan & Herverbinden</button>
-        <button class="btn btn-outline" onclick="disconnectFirebase()">Verbreken</button>
-      </div>
+      <p class="settings-section-title">Over ShareGate</p>
+      <p style="font-size:0.8rem;color:var(--text2);line-height:1.6">Firebase configuratie is hardcoded in het HTML-bestand. Pas <code style="font-size:0.75rem;background:var(--surface2);padding:1px 5px;border-radius:3px;">FIREBASE_CONFIG</code> aan om van project te wisselen.</p>
     </div>
   </div>
 
@@ -504,6 +496,17 @@ main {
 <script type="module">
 import { initializeApp, getApps, deleteApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getDatabase, ref, push, onValue, remove, set, update, get } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+// ════════════════════════════════════════════════════
+//  🔧 FIREBASE CONFIGURATIE — vul hier jouw gegevens in
+// ════════════════════════════════════════════════════
+const FIREBASE_CONFIG = {
+  apiKey:      "AIzaSyCOQkpvVapdDjM4mmxBktEmrOz2mrQ5IwA",
+  authDomain:  "sharegate-a4eef.firebaseapp.com",
+  projectId:   "sharegate-a4eef",
+  databaseURL: "https://sharegate-a4eef-default-rtdb.europe-west1.firebasedatabase.app/",
+};
+// ════════════════════════════════════════════════════
 
 // ── Globals ──────────────────────────────────────────
 let db = null;
@@ -531,31 +534,7 @@ function getDeviceName() {
   return '📟 Onbekend';
 }
 
-// ── Config ────────────────────────────────────────────
-function loadConfig() {
-  try { return JSON.parse(localStorage.getItem('sg_config') || 'null'); } catch { return null; }
-}
-
-function saveLocalConfig(cfg) {
-  localStorage.setItem('sg_config', JSON.stringify(cfg));
-}
-
 // ── Connect ────────────────────────────────────────────
-window.connectFirebase = function() {
-  const cfg = readFormConfig('c-');
-  if (!cfg) return;
-  saveLocalConfig(cfg);
-  initFirebase(cfg);
-};
-
-window.saveConfig = function() {
-  const cfg = readFormConfig('s-');
-  if (!cfg) return;
-  saveLocalConfig(cfg);
-  disconnectFirebase(true);
-  initFirebase(cfg);
-  showToast('Configuratie opgeslagen');
-};
 
 window.disconnectFirebase = function(silent) {
   if (unsubClips) { unsubClips(); unsubClips = null; }
@@ -564,19 +543,8 @@ window.disconnectFirebase = function(silent) {
   const apps = getApps();
   apps.forEach(a => deleteApp(a));
   setStatus('offline', '');
-  document.getElementById('screen-app').classList.remove('show');
-  document.getElementById('screen-settings').classList.remove('show');
-  document.getElementById('screen-config').style.display = 'flex';
-  document.getElementById('btnSettings').classList.remove('active');
   if (!silent) showToast('Verbinding verbroken');
 };
-
-function readFormConfig(prefix) {
-  const v = id => document.getElementById(prefix + id).value.trim();
-  const cfg = { apiKey: v('apiKey'), authDomain: v('authDomain'), projectId: v('projectId'), databaseURL: v('databaseURL') };
-  if (!cfg.apiKey || !cfg.databaseURL || !cfg.projectId) { showToast('Vul alle velden in'); return null; }
-  return cfg;
-}
 
 function initFirebase(cfg) {
   try {
@@ -585,19 +553,18 @@ function initFirebase(cfg) {
     const app = initializeApp(cfg, 'sg_' + Date.now());
     db = getDatabase(app);
 
-    // Register device
+    // Register device — preserve firstSeen
     const devRef = ref(db, 'devices/' + DEVICE_ID);
-    update(devRef, {
-      name: DEVICE_NAME,
-      id: DEVICE_ID,
-      firstSeen: Date.now(),
-      lastSeen: Date.now(),
-    }).then(() => {
-      // Only set firstSeen if not already set
-      get(devRef).then(snap => {
-        const d = snap.val();
-        if (!d.firstSeen) update(devRef, { firstSeen: Date.now() });
+    get(devRef).then(snap => {
+      const existing = snap.val();
+      update(devRef, {
+        name: DEVICE_NAME,
+        id: DEVICE_ID,
+        firstSeen: existing?.firstSeen || Date.now(),
+        lastSeen: Date.now(),
       });
+    }).catch(() => {
+      update(devRef, { name: DEVICE_NAME, id: DEVICE_ID, firstSeen: Date.now(), lastSeen: Date.now() });
     });
 
     setStatus('verbonden', 'ok');
@@ -615,14 +582,6 @@ function showApp() {
   document.getElementById('screen-config').style.display = 'none';
   document.getElementById('screen-app').classList.add('show');
   document.getElementById('screen-settings').classList.remove('show');
-  // Fill settings form
-  const cfg = loadConfig();
-  if (cfg) {
-    ['apiKey','authDomain','projectId','databaseURL'].forEach(k => {
-      const el = document.getElementById('s-'+k);
-      if (el) el.value = cfg[k] || '';
-    });
-  }
 }
 
 // ── Status ─────────────────────────────────────────────
@@ -837,15 +796,15 @@ document.addEventListener('keydown', e => {
   }
 });
 
-// ── Auto-connect ───────────────────────────────────────
+// ── Boot — verbindt automatisch met hardcoded config ──
 (function() {
-  const cfg = loadConfig();
-  if (cfg) {
-    ['apiKey','authDomain','projectId','databaseURL'].forEach(k => {
-      const el = document.getElementById('c-'+k);
-      if (el) el.value = cfg[k] || '';
-    });
+  const cfg = FIREBASE_CONFIG;
+  const isConfigured = cfg.apiKey && !cfg.apiKey.includes('JOUW') && cfg.databaseURL && !cfg.databaseURL.includes('JOUW');
+  if (isConfigured) {
     initFirebase(cfg);
+  } else {
+    document.getElementById('screen-config').style.display = 'flex';
+    setStatus('niet geconfigureerd', '');
   }
 })();
 </script>
